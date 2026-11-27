@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WYZ — Suivi des dépôts catalogues fournisseurs</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--blue:#1a4b8c;--blue-l:#e8f0fb;--teal:#2ab4c0;--bg:#f0f3f8;--text:#1a2d45;--muted:#6b7e96;--border:#d6dfe8;--ok:#0a6640;--ok-bg:#e3f6ec;--warn:#92580a;--warn-bg:#fdf1da;--bad:#a4221c;--bad-bg:#fde8e6}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:13px}
+.topbar{background:#fff;border-bottom:1px solid var(--border);height:48px;display:flex;align-items:center;padding:0 22px;gap:12px;position:sticky;top:0;z-index:10}
+.logo{font-size:21px;font-weight:700;color:var(--blue);letter-spacing:-1px}.logo b{color:var(--teal)}
+.sub{font-size:11px;font-weight:600;color:var(--blue)}
+.sp{flex:1}
+.sync{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#aab6c6}.dot.ok{background:#22b573}.dot.err{background:#dc3b32}
+main{max-width:1180px;margin:0 auto;padding:20px 22px 60px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:18px}
+.lead{font-size:12px;color:var(--muted);margin-top:-6px}
+.btn{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:6px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:inherit}
+.btn:hover{background:var(--blue-l)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}.btn.primary:hover{background:#153d73}
+.btn.done{background:var(--ok-bg);border-color:#b9e3cc;color:var(--ok)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 14px}
+.stat .n{font-size:22px;font-weight:700;color:var(--blue)}.stat .l{font-size:11px;color:var(--muted)}
+.bar{height:5px;background:#e3e9f1;border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filters input,.filters select{border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px;background:#fff;font-family:inherit}
+.filters input[type=search]{width:220px}
+.card{background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:8px 12px;background:#f7f9fc;border-bottom:1px solid var(--border)}
+td{padding:8px 12px;border-bottom:1px solid #edf1f6;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.grp td{background:#f0f5fc;font-weight:700;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--blue);padding:7px 12px}
+.brand{font-weight:600}
+.tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px;background:#eef2f7;color:#41546b}
+.tag.Priority{background:#ffe3e0;color:#a4221c}.tag.Relevant{background:#e0edff;color:#1a4b8c}.tag.Minor{background:#eef2f7;color:#5b6d82}
+.st{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:10px}
+.st.ok{background:var(--ok-bg);color:var(--ok)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}
+.muted{color:var(--muted);font-size:11px}
+td input[type=date]{border:1px solid var(--border);border-radius:5px;padding:3px 5px;font-size:11px;font-family:inherit}
+.acts{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+dialog{border:0;border-radius:10px;padding:20px;width:460px;max-width:94vw;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,35,60,.45)}
+dialog h2{font-size:15px;margin-bottom:12px}
+dialog label{display:block;font-size:11px;font-weight:600;margin:10px 0 3px;color:var(--muted)}
+dialog input{width:100%;border:1px solid var(--border);border-radius:6px;padding:7px 9px;font-size:12px;font-family:inherit}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.note{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a2d45;color:#fff;padding:8px 16px;border-radius:6px;font-size:12px;opacity:0;transition:.2s;pointer-events:none}.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="logo">WYZ<b>×</b></span><span class="sub">Suivi des dépôts catalogues fournisseurs</span>
+  <span class="sp"></span>
+  <span class="sync"><span class="dot" id="dot"></span><span id="syncTxt">Local</span></span>
+  <button class="btn" onclick="openCfg()">⚙ Paramètres</button>
+</div>
+<main>
+  <h1>Marques « Sent by WYZ »</h1>
+  <p class="lead">Le responsable catalogue WYZ marque « Fichier déposé » dès qu'un fichier fournisseur est déposé. Marques triées par importance ; le statut passe en orange puis rouge selon l'ancienneté du dernier dépôt.</p>
+  <div class="stats" id="stats"></div>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Marque, fournisseur…" oninput="render()">
+    <select id="fImp" onchange="render()"><option value="">Toute importance</option></select>
+    <select id="fSup" onchange="render()"><option value="">Tous fournisseurs</option></select>
+    <select id="fCty" onchange="render()"><option value="">Tous pays</option></select>
+    <select id="fSt" onchange="render()"><option value="">Tous statuts</option><option value="ok">À jour</option><option value="warn">En retard (orange)</option><option value="bad">Très en retard / jamais déposé</option></select>
+    <span class="sp"></span>
+    <button class="btn" onclick="exportCsv()">Exporter CSV</button>
+  </div>
+  <div class="card"><table>
+    <thead><tr><th>Marque</th><th>Fournisseur(s)</th><th>Pays</th><th>Statut</th><th>Dernier dépôt</th><th></th></tr></thead>
+    <tbody id="body"></tbody>
+  </table></div>
+</main>
+
+<dialog id="cfg">
+  <h2>Paramètres</h2>
+  <label>Votre nom (inscrit avec chaque dépôt)</label><input id="cName" placeholder="Prénom Nom">
+  <label>Seuil orange (jours depuis le dernier dépôt)</label><input id="cWarn" type="number" min="1">
+  <label>Seuil rouge (jours)</label><input id="cBad" type="number" min="1">
+  <hr style="margin:16px 0 4px;border:0;border-top:1px solid var(--border)">
+  <label>Synchronisation GitHub — dépôt (propriétaire/repo)</label><input id="cRepo" placeholder="fabien/wyz-suivi-catalogues">
+  <label>Fichier d'état dans le dépôt</label><input id="cPath" placeholder="state.json">
+  <label>Branche</label><input id="cBranch" placeholder="main">
+  <label>Token GitHub (fine-grained, « Contents : Read and write » sur ce dépôt uniquement)</label><input id="cTok" type="password" placeholder="github_pat_…">
+  <p class="note">Sans dépôt + token, les données restent dans ce navigateur uniquement. Le token est stocké dans ce navigateur, jamais dans la page.</p>
+  <div class="row"><button class="btn" onclick="importJson()">Importer JSON</button><button class="btn" onclick="exportJson()">Exporter JSON</button><button class="btn" onclick="cfg.close()">Annuler</button><button class="btn primary" onclick="saveCfg()">Enregistrer</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const BRANDS = [{"brand": "Apollo", "segment": "Budget", "importance": "Relevant", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Aptany", "segment": "Budget", "importance": "Relevant", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Autogreen", "segment": "Budget", "importance": "Priority", "suppliers": ["Copadex"], "country": "France", "note": ""}, {"brand": "BFGoodrich", "segment": "Qualité", "importance": "Priority", "suppliers": ["Districash"], "country": "France", "note": "à envoyer par WYZ"}, {"brand": "Ceat", "segment": "Budget", "importance": "Relevant", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Compasal", "segment": "Budget", "importance": "Relevant", "suppliers": ["Culture Pneu"], "country": "France", "note": ""}, {"brand": "CSC", "segment": "Budget", "importance": "Relevant", "suppliers": ["Magri"], "country": "Italie", "note": ""}, {"brand": "Davanti", "segment": "Budget", "importance": "Relevant", "suppliers": ["Chronopneu"], "country": "France", "note": ""}, {"brand": "Diamond Back", "segment": "Budget", "importance": "Priority", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Dynamo", "segment": "Budget", "importance": "Priority", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Eurorepar", "segment": "Budget", "importance": "Priority", "suppliers": ["Stellantis"], "country": "France", "note": ""}, {"brand": "Evergreen", "segment": "Budget", "importance": "Relevant", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Fortuna", "segment": "Budget", "importance": "Non classée", "suppliers": ["LAD"], "country": "France", "note": "nouvelle marque"}, {"brand": "Fortune", "segment": "Budget", "importance": "Priority", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Giti", "segment": "Budget", "importance": "Relevant", "suppliers": ["Chronopneu"], "country": "France", "note": ""}, {"brand": "Goldencrown", "segment": "Budget", "importance": "Minor", "suppliers": ["Copadex"], "country": "France", "note": ""}, {"brand": "Goodtrip", "segment": "Budget", "importance": "Minor", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Greenlander", "segment": "Budget", "importance": "Relevant", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Haida", "segment": "Budget", "importance": "Relevant", "suppliers": ["Fortpneus"], "country": "France", "note": ""}, {"brand": "Infinity", "segment": "Budget", "importance": "Relevant", "suppliers": ["Copadex"], "country": "France", "note": ""}, {"brand": "IronHead", "segment": "Budget", "importance": "Priority", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Kormoran", "segment": "Budget", "importance": "Priority", "suppliers": ["Chronopneu"], "country": "France", "note": ""}, {"brand": "Lanvigator", "segment": "Budget", "importance": "Relevant", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Lassa", "segment": "Budget", "importance": "Relevant", "suppliers": ["Copadex"], "country": "France", "note": ""}, {"brand": "Leao", "segment": "Budget", "importance": "Relevant", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Linglong", "segment": "Qualité", "importance": "Priority", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Maxxis", "segment": "Budget", "importance": "Priority", "suppliers": ["Copadex", "intersprint", "Van den ban"], "country": "France", "note": ""}, {"brand": "Mazzini", "segment": "Budget", "importance": "Relevant", "suppliers": ["Allopneu"], "country": "France", "note": ""}, {"brand": "Motrio", "segment": "Budget", "importance": "Priority", "suppliers": ["Renault"], "country": "France", "note": ""}, {"brand": "Neolin", "segment": "Budget", "importance": "Priority", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Onyx", "segment": "Budget", "importance": "Relevant", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Ovation", "segment": "Budget", "importance": "Relevant", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Prinx", "segment": "Budget", "importance": "Relevant", "suppliers": ["Magri"], "country": "Italie", "note": ""}, {"brand": "Roadking", "segment": "Budget", "importance": "Priority", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Rovelo", "segment": "Budget", "importance": "Relevant", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Royal Black", "segment": "Budget", "importance": "Relevant", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Sailun", "segment": "Budget", "importance": "Priority", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Selection", "segment": "Budget", "importance": "Minor", "suppliers": ["Point S"], "country": "France", "note": ""}, {"brand": "Taurus", "segment": "Budget", "importance": "Priority", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Tourador", "segment": "Budget", "importance": "Relevant", "suppliers": ["Chronopneu"], "country": "France", "note": ""}, {"brand": "Toyo", "segment": "Qualité", "importance": "Priority", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Tracmax", "segment": "Budget", "importance": "Priority", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Triangle", "segment": "Budget", "importance": "Priority", "suppliers": ["Dipropneu"], "country": "France", "note": ""}, {"brand": "Tristar", "segment": "Budget", "importance": "Relevant", "suppliers": ["Culture Pneu"], "country": "France", "note": ""}, {"brand": "Westlake", "segment": "Budget", "importance": "Priority", "suppliers": ["Districash"], "country": "France", "note": ""}, {"brand": "Zeetex", "segment": "Budget", "importance": "Minor", "suppliers": ["Copadex"], "country": "France", "note": ""}];
+const IMP_ORDER = ["Priority","Relevant","Minor","Non classée"];
+const $ = id => document.getElementById(id);
+const LS = "wyz_suivi_catalogues";
+let cfgData = Object.assign({name:"",warn:30,bad:60,repo:"",path:"state.json",branch:"main",token:""}, JSON.parse(localStorage.getItem(LS+"_cfg")||"{}"));
+let state = JSON.parse(localStorage.getItem(LS+"_state")||'{"deposits":{}}'); // deposits[key] = {date, by, history:[{date,by}]}
+let sha = null;
+
+const key = b => b.toLowerCase();
+const today = () => new Date().toISOString().slice(0,10);
+const days = d => Math.floor((Date.now()-new Date(d+"T12:00:00"))/864e5);
+const fmt = d => d.split("-").reverse().join("/");
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),2200)}
+function setSync(cls,t){$("dot").className="dot "+cls;$("syncTxt").textContent=t}
+
+function status(b){
+  const d = state.deposits[key(b.brand)];
+  if(!d) return {c:"bad",t:"Jamais déposé"};
+  const n = days(d.date);
+  const c = n>=cfgData.bad ? "bad" : n>=cfgData.warn ? "warn" : "ok";
+  return {c, t: n<=0 ? "Déposé aujourd'hui" : "Il y a "+n+" j"};
+}
+
+function render(){
+  const q=$("q").value.toLowerCase(), fi=$("fImp").value, fs=$("fSup").value, fc=$("fCty").value, ff=$("fSt").value;
+  let html="", shown=0;
+  for(const imp of IMP_ORDER){
+    const rows = BRANDS.filter(b=>b.importance===imp).filter(b=>{
+      const st=status(b).c;
+      return (!q || (b.brand+" "+b.suppliers.join(" ")).toLowerCase().includes(q)) && (!fi||b.importance===fi) && (!fs||b.suppliers.includes(fs)) && (!fc||b.country===fc) && (!ff||st===ff);
+    });
+    if(!rows.length) continue;
+    html += `<tr class="grp"><td colspan="6">${imp} — ${rows.length} marque${rows.length>1?"s":""}</td></tr>`;
+    for(const b of rows){
+      shown++;
+      const s=status(b), d=state.deposits[key(b.brand)];
+      html += `<tr>
+        <td><span class="brand">${esc(b.brand)}</span>${b.note?` <span class="muted">· ${esc(b.note)}</span>`:""}<br><span class="muted">${esc(b.segment)}</span></td>
+        <td>${esc(b.suppliers.join(", ")||"—")}</td>
+        <td>${esc(b.country)}</td>
+        <td><span class="st ${s.c}">${s.t}</span></td>
+        <td>${d?`<input type="date" value="${d.date}" max="${today()}" onchange="setDate('${esc(b.brand)}',this.value)"><br><span class="muted">${esc(d.by||"")}</span>`:'<span class="muted">—</span>'}</td>
+        <td><div class="acts">${d?`<button class="btn" title="Annuler le dernier dépôt" onclick="undo('${esc(b.brand)}')">Annuler</button>`:""}<button class="btn ${s.c==="ok"?"done":"primary"}" onclick="deposit('${esc(b.brand)}')">${d?"Nouveau dépôt":"Fichier déposé"}</button></div></td>
+      </tr>`;
+    }
+  }
+  $("body").innerHTML = html || '<tr><td colspan="6" class="muted" style="padding:20px;text-align:center">Aucune marque.</td></tr>';
+  stats();
+}
+
+function stats(){
+  const tot=BRANDS.length, ok=BRANDS.filter(b=>status(b).c==="ok").length;
+  const pri=BRANDS.filter(b=>b.importance==="Priority"), priOk=pri.filter(b=>status(b).c==="ok").length;
+  const late=BRANDS.filter(b=>status(b).c==="bad").length, warn=BRANDS.filter(b=>status(b).c==="warn").length;
+  const card=(n,l,p)=>`<div class="stat"><div class="n">${n}</div><div class="l">${l}</div>${p!=null?`<div class="bar"><i style="width:${p}%"></i></div>`:""}</div>`;
+  $("stats").innerHTML = card(`${ok}/${tot}`,"marques à jour",Math.round(ok/tot*100)) + card(`${priOk}/${pri.length}`,"marques Priority à jour",pri.length?Math.round(priOk/pri.length*100):0) + card(warn,"en retard (orange)") + card(late,"très en retard / jamais déposé");
+}
+
+// ---------- persistance ----------
+function saveLocal(){localStorage.setItem(LS+"_state",JSON.stringify(state))}
+const gh = () => cfgData.repo && cfgData.token;
+const ghUrl = () => `https://api.github.com/repos/${cfgData.repo}/contents/${cfgData.path||"state.json"}`;
+const ghHead = () => ({"Authorization":"Bearer "+cfgData.token,"Accept":"application/vnd.github+json"});
+
+async function pull(){
+  if(!gh()){setSync("","Local (navigateur)");return}
+  try{
+    const r = await fetch(ghUrl()+"?ref="+(cfgData.branch||"main")+"&t="+Date.now(),{headers:ghHead()});
+    if(r.status===404){sha=null;setSync("ok","GitHub (nouveau fichier)");return}
+    if(!r.ok) throw new Error(r.status);
+    const j = await r.json(); sha=j.sha;
+    state = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,"")),c=>c.charCodeAt(0))));
+    if(!state.deposits) state.deposits={};
+    saveLocal(); setSync("ok","Synchronisé GitHub");
+  }catch(e){setSync("err","Erreur GitHub ("+e.message+")")}
+}
+async function push(mutate, retry=1){
+  mutate(state); saveLocal(); render();
+  if(!gh()) return;
+  setSync("","Enregistrement…");
+  const body = {message:"Suivi dépôts : mise à jour", branch:cfgData.branch||"main",
+    content: btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(state,null,1))))};
+  if(sha) body.sha=sha;
+  try{
+    const r = await fetch(ghUrl(),{method:"PUT",headers:ghHead(),body:JSON.stringify(body)});
+    if(r.status===409||r.status===422){ // conflit : on recharge puis on rejoue la modification
+      if(retry>0){await pull(); return push(mutate,retry-1)}
+    }
+    if(!r.ok) throw new Error(r.status);
+    sha=(await r.json()).content.sha; setSync("ok","Synchronisé GitHub");
+  }catch(e){setSync("err","Échec sauvegarde GitHub ("+e.message+")");toast("Échec de la synchronisation — modification gardée en local")}
+}
+
+// ---------- actions ----------
+function deposit(brand){
+  push(s=>{const k=key(brand),d=s.deposits[k]||{history:[]};const e={date:today(),by:cfgData.name||""};
+    d.history=(d.history||[]).concat(e);d.date=e.date;d.by=e.by;s.deposits[k]=d});
+  toast("Dépôt enregistré : "+brand);
+}
+function undo(brand){
+  push(s=>{const k=key(brand),d=s.deposits[k];if(!d)return;d.history=(d.history||[]).slice(0,-1);
+    const l=d.history[d.history.length-1];if(l){d.date=l.date;d.by=l.by}else delete s.deposits[k]});
+}
+function setDate(brand,v){ if(!v)return;
+  push(s=>{const d=s.deposits[key(brand)];if(!d)return;d.date=v;if(d.history&&d.history.length)d.history[d.history.length-1].date=v});
+}
+
+// ---------- paramètres / export ----------
+function openCfg(){$("cName").value=cfgData.name;$("cWarn").value=cfgData.warn;$("cBad").value=cfgData.bad;$("cRepo").value=cfgData.repo;$("cPath").value=cfgData.path;$("cBranch").value=cfgData.branch;$("cTok").value=cfgData.token;cfg.showModal()}
+async function saveCfg(){
+  cfgData={name:$("cName").value.trim(),warn:+$("cWarn").value||30,bad:+$("cBad").value||60,repo:$("cRepo").value.trim(),path:$("cPath").value.trim()||"state.json",branch:$("cBranch").value.trim()||"main",token:$("cTok").value.trim()};
+  localStorage.setItem(LS+"_cfg",JSON.stringify(cfgData)); cfg.close(); await pull(); render();
+}
+function download(name,type,content){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click()}
+function exportJson(){download("suivi-depots.json","application/json",JSON.stringify(state,null,1))}
+function importJson(){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=async()=>{try{const o=JSON.parse(await i.files[0].text());if(!o.deposits)throw 0;push(s=>{s.deposits=o.deposits});toast("Import réussi")}catch{toast("Fichier invalide")}};i.click()}
+function exportCsv(){
+  const rows=[["Marque","Importance","Segment","Fournisseurs","Pays","Statut","Dernier dépôt","Par"]];
+  for(const imp of IMP_ORDER)for(const b of BRANDS.filter(x=>x.importance===imp)){const d=state.deposits[key(b.brand)];rows.push([b.brand,b.importance,b.segment,b.suppliers.join(" / "),b.country,status(b).t,d?d.date:"",d?d.by:""])}
+  download("suivi-depots.csv","text/csv;charset=utf-8","﻿"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\n"));
+}
+
+// ---------- init ----------
+const uniq=a=>[...new Set(a)].sort();
+IMP_ORDER.forEach(i=>$("fImp").insertAdjacentHTML("beforeend",`<option>${i}</option>`));
+uniq(BRANDS.flatMap(b=>b.suppliers)).forEach(s=>$("fSup").insertAdjacentHTML("beforeend",`<option>${esc(s)}</option>`));
+uniq(BRANDS.map(b=>b.country)).forEach(c=>$("fCty").insertAdjacentHTML("beforeend",`<option>${esc(c)}</option>`));
+render(); pull().then(render);
+setInterval(()=>{if(gh())pull().then(render)},120000);
+</script>
+</body>
+</html>
